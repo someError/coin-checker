@@ -1,0 +1,15 @@
+version: "2"
+sql:
+  - schema: "migrations"
+    queries: "internal/storage/queries" #тут будем писать SQL
+    engine: "postgresql"
+    gen:
+      go:
+        package: "storage"
+        out: "internal/storage" # куда класть Go код
+        sql_package: "pgx/v5" #используем современный драйвер pgx
+        overrides:
+          - db_type: "pg_catalog.numeric"
+            go_type:
+              import: "github.com/shopspring/decimal"
+              type: "Decimal"
