@@ -27,6 +27,25 @@ func NewCryptoProcessor(
 	}
 }
 
+func (c *CryptoProcessor) Start (ctx context.Context, symbols []domain.SymbolType, tick time.Duration) {
+	fmt.Printf("Start service")
+	ticker := time.NewTicker(tick)
+	defer ticker.Stop()
+
+	c.GetPrices(ctx, symbols)
+
+	for {
+		select {
+		case <- ctx.Done():
+			// fmt.Printf("Context canceled. Cancel service")
+			fmt.Printf("%v err", ctx.Err())
+			return
+		case <- ticker.C:
+			c.GetPrices(ctx, symbols)
+		}
+	}
+}
+
 func (c *CryptoProcessor) GetPrices(ctx context.Context, symbols []domain.SymbolType) {
 	var wg sync.WaitGroup
 

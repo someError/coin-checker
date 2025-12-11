@@ -1,4 +1,4 @@
-package main
+package mock
 
 import (
 	"coin-checker/internal/domain"
@@ -15,7 +15,7 @@ type MockPriceProvider struct{}
 
 func (m *MockPriceProvider) GetPriceValue(ctx context.Context, symbol domain.SymbolType) (domain.PriceValueType, error) {
 	select {
-	case <-time.After(time.Millisecond * time.Duration(rand.Intn(500)+100)):
+	case <-time.After(time.Millisecond * 300):
 	case <-ctx.Done():
 		return decimal.Zero, ctx.Err()
 	}

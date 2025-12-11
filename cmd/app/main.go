@@ -1,13 +1,16 @@
 package main
 
 import (
-	// "coin-checker/cmd/mock"
 	"coin-checker/internal/domain"
+	"coin-checker/internal/provider/coingeco"
 	"coin-checker/internal/repository/postgress"
 	"coin-checker/internal/service"
 	"context"
 	"log/slog"
+	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,8 +33,13 @@ func main() {
 		os.Exit(1)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
+	// APP CONTEXT
+	appCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT)
+	defer stop()
+
+	// DB CONTEXT
+	ctx, cancelDb := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelDb()
 
 	// POOL CREATE
 	pool, err := pgxpool.New(ctx, dbURL)
@@ -39,7 +47,12 @@ func main() {
 		logger.Error("DB UNABLE CONNECT", "error", err)
 		os.Exit(1)
 	}
-	defer pool.Close()
+
+	defer func() {
+		logger.Info("Closing DB connection pool...")
+		pool.Close()
+		logger.Info("DB connection pool closed")
+	}()
 
 	if err := pool.Ping(ctx); err != nil {
 		logger.Error("Database ping failed", "error", err)
@@ -48,13 +61,21 @@ func main() {
 
 	logger.Info("DB CONNECT SUCCESS")
 
-	repo := postgress.NewPriceRepository(pool)
-	mockProvider := NewMockPriceProvider()
+	client := &http.Client{
+		Timeout: time.Second * 3,
+	}
 
-	processor := service.NewCryptoProcessor(repo, mockProvider, logger)
+	repo := postgress.NewPriceRepository(pool)
+
+	// provider := mock.NewMockPriceProvider()
+	provider := coingeco.NewCoingecoProvider(client)
+
+	processor := service.NewCryptoProcessor(repo, provider, logger)
 
 	coinsToFetch := []domain.SymbolType{"BTC", "LTC", "ETH"}
 
-	processor.GetPrices(ctx, coinsToFetch)
+	// processor.GetPrices(ctx, coinsToFetch)
+	processor.Start(appCtx, coinsToFetch, time.Millisecond*10000)
 
+	logger.Info("Shutdown completed. Bye!")
 }
